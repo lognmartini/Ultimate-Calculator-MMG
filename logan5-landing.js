@@ -803,7 +803,7 @@
       showShareUnlocked();
       if (err) err.classList.add("hidden");
       window.MMG_logan5_track("share_lead_unlock", { step: document.body.dataset.wizardStep });
-      window.MMG_trackPixel?.("ShareLead", { url: scenario.shareUrl, email });
+      window.MMG_trackPixel?.("ShareLead", { url: scenario.shareUrl });
     } catch {
       if (err) {
         err.classList.remove("hidden");

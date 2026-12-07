@@ -2,6 +2,8 @@
 """Static files + property/geocode API (Esri US address search)."""
 from __future__ import annotations
 
+import gzip
+import hashlib
 import json
 import os
 import re
@@ -1174,6 +1176,60 @@ def insurance_rate(state: str, credit_score: int) -> float:
     return base * mult
 
 
+# ── Fast static files: page bundles, gzip, ETags ──────────────────────────────
+# bundles.json lists, in page order, the stylesheets and scripts each page used to load one
+# by one. The server joins them into /<page>.bundle.css and /<page>.bundle.js (rebuilt
+# automatically when any source file changes), so a phone makes 2 requests instead of 41.
+BUNDLES_PATH = os.path.join(ROOT, "bundles.json")
+GZIP_TYPES = (".html", ".css", ".js", ".json", ".svg", ".txt", ".xml")
+_static_cache: dict = {}
+_static_lock = threading.Lock()
+
+
+def _bundle_sources(name: str, kind: str) -> list[str]:
+    try:
+        with open(BUNDLES_PATH, encoding="utf-8") as fh:
+            files = json.load(fh).get(name, {}).get(kind, [])
+    except (OSError, ValueError):
+        return []
+    out = []
+    for f in files:
+        full = os.path.normpath(os.path.join(ROOT, f))
+        if full.startswith(ROOT + os.sep) and os.path.isfile(full):
+            out.append(full)
+    return out
+
+
+def _static_entry(key: str, sources: list[str], joiner: bytes) -> dict | None:
+    """Return {raw, gz, etag} for one file or a bundle, cached until a source changes."""
+    try:
+        stamp = tuple((f, os.path.getmtime(f), os.path.getsize(f)) for f in sources)
+    except OSError:
+        return None
+    with _static_lock:
+        hit = _static_cache.get(key)
+        if hit and hit["stamp"] == stamp:
+            return hit
+    parts = []
+    for f in sources:
+        with open(f, "rb") as fh:
+            data = fh.read()
+        if joiner and len(sources) > 1:
+            label = os.path.basename(f).encode()
+            data = b"/* " + label + b" */\n" + data
+        parts.append(data)
+    raw = joiner.join(parts)
+    entry = {
+        "stamp": stamp,
+        "raw": raw,
+        "gz": gzip.compress(raw, compresslevel=6, mtime=0) if len(raw) > 1024 else None,
+        "etag": '"' + hashlib.sha1(raw).hexdigest()[:16] + '"',
+    }
+    with _static_lock:
+        _static_cache[key] = entry
+    return entry
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT, **kwargs)
@@ -1188,8 +1244,11 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         clean = urllib.parse.urlparse(self.path).path
-        if clean.endswith(".js") or clean.endswith(".html"):
+        if clean.endswith(".js") or clean.endswith(".html") or clean.endswith(".css") or clean in ("", "/"):
+            # Revalidate every visit; unchanged files answer 304 (ETag) with no body.
             self.send_header("Cache-Control", "no-cache, must-revalidate")
+        elif clean.startswith("/assets/"):
+            self.send_header("Cache-Control", "public, max-age=86400")
         elif clean.startswith("/api/"):
             self.send_header("Cache-Control", "no-store")
         super().end_headers()
@@ -1222,7 +1281,45 @@ class Handler(SimpleHTTPRequestHandler):
             slug = (q.get("slug") or q.get("agent") or "").strip()
             self._json_response(200, sync_partner_photo(slug))
             return
+        if self._serve_static_fast(parsed.path):
+            return
         super().do_GET()
+
+    def _serve_static_fast(self, path: str) -> bool:
+        """Serve bundles and text files gzipped with an ETag. False = let the default handler do it."""
+        m = re.fullmatch(r"/([a-z0-9-]+)\.bundle\.(css|js)", path)
+        if m:
+            sources = _bundle_sources(m.group(1), m.group(2))
+            if not sources:
+                return False
+            entry = _static_entry(path, sources, b"\n;\n" if m.group(2) == "js" else b"\n")
+        else:
+            if not path.lower().endswith(GZIP_TYPES):
+                return False
+            full = self.translate_path(path)
+            if not os.path.isfile(full):
+                return False
+            entry = _static_entry(full, [full], b"")
+        if not entry:
+            return False
+        if self.headers.get("If-None-Match", "") == entry["etag"]:
+            self.send_response(304)
+            self.send_header("ETag", entry["etag"])
+            self.end_headers()
+            return True
+        accept = self.headers.get("Accept-Encoding", "")
+        body = entry["raw"]
+        self.send_response(200)
+        self.send_header("Content-Type", self.guess_type(path))
+        if entry["gz"] is not None and "gzip" in accept:
+            body = entry["gz"]
+            self.send_header("Content-Encoding", "gzip")
+        self.send_header("Vary", "Accept-Encoding")
+        self.send_header("ETag", entry["etag"])
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        return True
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
