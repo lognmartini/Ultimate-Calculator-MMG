@@ -436,8 +436,10 @@
     for (let i = 0; i < TOTAL_STEPS; i++) {
       if (!isStepSkipped(i)) path.push(i);
     }
-    const pathPos = Math.max(0, path.indexOf(currentStep));
-    const pathLen = Math.max(1, path.length);
+    // One fixed count for the whole flow (results screen not counted), so the bar never
+    // says "1 of 6" and later "3 of 5". A skipped step (no address yet) just jumps ahead.
+    const pathPos = IS_GUIDED ? Math.max(0, currentStep) : Math.max(0, path.indexOf(currentStep));
+    const pathLen = IS_GUIDED ? Math.max(1, TOTAL_STEPS - 1) : Math.max(1, path.length);
     const onResults = currentStep === resultsStepIndex();
     const pct = onResults ? 100 : Math.round(((pathPos + 1) / pathLen) * 100);
     const stepLabel = onResults ? "Complete" : getStepLabels()[currentStep] || "Estimate";

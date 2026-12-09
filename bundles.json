@@ -1,0 +1,49 @@
+{
+  "go5": {
+    "css": [
+      "styles.css",
+      "styles-steps.css",
+      "styles-ultimate.css",
+      "styles-logan5-mobile.css",
+      "styles-logan5-landing.css",
+      "styles-logan5-growth.css",
+      "styles-guided.css",
+      "styles-flagship.css",
+      "styles-market-ready.css",
+      "styles-visual-reset.css",
+      "styles-layout-fix.css",
+      "styles-ux-a.css",
+      "styles-market-final.css",
+      "styles-density.css",
+      "styles-impact.css",
+      "styles-results-rebuild.css",
+      "styles-results-dest.css",
+      "styles-results-payoff.css",
+      "styles-results-studio.css",
+      "styles-site-polish.css",
+      "styles-mmg-navy.css",
+      "styles-phase2.css",
+      "styles-rate-brand.css"
+    ],
+    "js": [
+      "site-config.js",
+      "tax-rates.js",
+      "loan-programs.js",
+      "loan-limits.js",
+      "loan-program-engine.js",
+      "market-rates.js",
+      "compliance.js",
+      "property-lookup-client.js",
+      "calculator.js",
+      "address-autocomplete.js",
+      "steps-flow.js",
+      "lead-capture.js",
+      "ultimate-features.js",
+      "logan5-conversion.js",
+      "logan5-landing.js",
+      "logan5-growth.js",
+      "guided-flow.js",
+      "results-interactive.js"
+    ]
+  }
+}

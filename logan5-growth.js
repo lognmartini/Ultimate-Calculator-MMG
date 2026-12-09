@@ -79,7 +79,15 @@
   }
 
   window.MMG_trackPixel = function (eventName, data) {
-    const payload = { ...data, page: "logan5", ts: Date.now() };
+    // Never send contact details to ad platforms (Meta/Google): drop any email, phone or name key.
+    const clean = {};
+    Object.keys(data || {}).forEach((k) => {
+      if (/e-?mail|phone|tel|name|address/i.test(k)) return;
+      const v = data[k];
+      if (typeof v === "string" && /@|\d{3}\D?\d{3}\D?\d{4}/.test(v) && !/^https?:/i.test(v)) return;
+      clean[k] = v;
+    });
+    const payload = { ...clean, page: "logan5", ts: Date.now() };
     window.MMG_logan5_track?.(eventName, payload);
 
     if (typeof window.fbq === "function") {
@@ -293,7 +301,7 @@
         success.textContent = `You're on the list — Logan's team will email you if rates move ±0.125% from ${baseline}%`;
       }
       if (err) err.classList.add("hidden");
-      window.MMG_trackPixel("RateAlertSignup", { baselineRate: baseline, email });
+      window.MMG_trackPixel("RateAlertSignup", { baselineRate: baseline });
       try {
         localStorage.setItem("mmg_rate_alert_submitted", "1");
       } catch {

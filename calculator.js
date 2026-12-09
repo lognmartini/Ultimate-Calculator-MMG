@@ -136,7 +136,7 @@
     const los = site.loanOfficers || {};
     const loRef = normalizeLoRef(PAGE.ref || PAGE.params.get("ref") || "");
     if (loRef && los[loRef]?.applyUrl) return los[loRef].applyUrl;
-    return site.teamApplyUrl || site.applyUrl || "https://apply.rate.com/apply/loan-purpose?emp-id=1001008&utm_source=grMktg&utm_medium=email&utm_term=&utm_content=text&utm_campaign=sig";
+    return site.teamApplyUrl || site.applyUrl || "https://apply.rate.com/apply/loan-purpose?emp-id=1001008&utm_source=martini-calculator&utm_medium=calculator&utm_campaign=mmg-calculator";
   }
 
   function buildApplyUrl() {
@@ -144,12 +144,12 @@
     const isLogan4 = document.body.classList.contains("logan4");
     const base = isLogan4
       ? resolveTeamApplyBase(site)
-      : site.applyUrl || "https://apply.rate.com/apply/loan-purpose?emp-id=1001008&utm_source=grMktg&utm_medium=email&utm_term=&utm_content=text&utm_campaign=sig";
+      : site.applyUrl || "https://apply.rate.com/apply/loan-purpose?emp-id=1001008&utm_source=martini-calculator&utm_medium=calculator&utm_campaign=mmg-calculator";
     let url;
     try {
       url = new URL(base);
     } catch {
-      url = new URL("https://apply.rate.com/apply/loan-purpose?emp-id=1001008&utm_source=grMktg&utm_medium=email&utm_term=&utm_content=text&utm_campaign=sig");
+      url = new URL("https://apply.rate.com/apply/loan-purpose?emp-id=1001008&utm_source=martini-calculator&utm_medium=calculator&utm_campaign=mmg-calculator");
     }
     const p = PAGE.params;
     const socialWizard = document.body.classList.contains("wizard-social");
@@ -263,8 +263,17 @@
     }
   }
 
+  let applyClickWired = false;
   function wireApplyLinks() {
     const href = buildApplyUrl();
+    if (!applyClickWired) {
+      applyClickWired = true;
+      // Apply buttons added later (results, partner strip) still carry the ad's UTMs + click ids.
+      document.addEventListener("click", (ev) => {
+        const a = ev.target?.closest?.("a[data-mmg-apply]");
+        if (a) a.setAttribute("href", buildApplyUrl());
+      }, true);
+    }
     document.querySelectorAll("[data-mmg-apply]").forEach((el) => {
       el.setAttribute("href", href);
       if (el.getAttribute("target") === "_blank") {
@@ -894,7 +903,7 @@
           ? `10yr Treasury ${fmt(treasury10)}% · `
           : "";
       els.marketRateUpdated.innerHTML =
-        `${treasuryPart}<strong>${source}</strong> ${pmmsBase}% (${datePart}, refreshes daily) → typical lender ${fmt(typical)}% · Martini ${fmt(martini)}% (${termLabel}). ` +
+        `${treasuryPart}<strong>${source}</strong> ${pmmsBase}% (${datePart}, refreshes daily) · sample rate used for this estimate ${fmt(martini)}% (${termLabel}). ` +
         `Rates adjust for your <strong>credit score</strong>, down payment, term, and program.`;
     }
 
@@ -905,8 +914,8 @@
     if (els.rateSavingsChip) {
       const diff = typical - martini;
       if (diff >= 0.125) {
-        els.rateSavingsChip.classList.remove("hidden");
-        els.rateSavingsChip.textContent = `${fmt(diff)}% below typical lender`;
+        els.rateSavingsChip.classList.add("hidden");
+        els.rateSavingsChip.textContent = "";
       } else {
         els.rateSavingsChip.classList.add("hidden");
       }
@@ -948,8 +957,8 @@
     const diff = typical - martini;
     if (els.rateSavingsChip) {
       if (diff >= 0.125) {
-        els.rateSavingsChip.classList.remove("hidden");
-        els.rateSavingsChip.textContent = `${fmt(diff)}% below typical lender`;
+        els.rateSavingsChip.classList.add("hidden");
+        els.rateSavingsChip.textContent = "";
       } else {
         els.rateSavingsChip.classList.add("hidden");
       }
@@ -1128,7 +1137,7 @@
     }
     const termShort = term <= 15 ? "15-yr" : "30-yr";
     els.heroLiveRate.textContent =
-      `${termShort} PMMS ${fmt(pmms)}% \u00b7 Typical lender ${fmt(typical)}% \u00b7 Your Martini ${fmt(martini)}%`;
+      `${termShort} Freddie Mac PMMS ${fmt(pmms)}% \u00b7 sample rate for this estimate ${fmt(martini)}%`;
   }
 
   function updateMarketPulse(scenario) {
@@ -1142,7 +1151,7 @@
     let line =
       "Freddie Mac PMMS updates daily. Your estimate reflects credit, down payment, and program—not a one-size-fits-all online quote.";
     if (diff >= 0.25) {
-      line = `On this scenario, Martini pricing is about ${fmt(diff)}% below the typical lender rate—often better than anonymous internet pre-approvals.`;
+      line = "Your estimate reflects credit, down payment, and program. A Martini strategist can confirm today's actual pricing.";
     } else if (credit < 680) {
       line =
         "Credit below 680? A local strategist can map FHA, VA, or credit-improvement paths—faster than guessing on a big-box lender site.";
